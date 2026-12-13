@@ -93,7 +93,7 @@ interface (`model`, `embed(texts)`), so any local embedder works.
 | --- | --- |
 | `ewaste_rag/api.py` | `assess()`: the order of steps and the response assembly |
 | `schemas.py`, `screening.py`, `images.py` | Request validation, private-data screening, image checks and metadata removal |
-| `rules.py` | The nine escalation rules and `next_steps` rows (no model, no data) |
+| `rules.py` | The nine escalation rules and `next_steps` rows, filtered by device category (no model, no data) |
 | `mapping.py`, `ollama_client.py` | Label to category; Ollama chat and embed calls (loopback only) |
 | `profiles.py`, `store.py` | Review gate, checklist selection, SQLite build, review commands, audit |
 | `retrieve.py`, `generate.py`, `checks.py` | Search and rank fusion, the explanation call, the explanation checks |

@@ -262,3 +262,21 @@ def select_checklist(content: Content, category: str, intent: dict, escalated: b
     items = sorted(items, key=_position)  # stable: file order within a type
     resell = intent.get("disposal_route") in _RESELL
     return source, [{**i, "emphasize": resell and i["type"] == "account"} for i in items]
+
+
+GENERAL_ADVICE = "General Advice"
+# A company's source IDs start with its name, with or without "vendor_" (vendor_apple, apple_iphone_sell).
+_SOURCE_COMPANIES = frozenset({"amazon", "apple", "google", "hp", "microsoft", "netgear", "nintendo", "playstation",
+                               "roku", "samsung", "whirlpool", "xbox"})
+_SAME_COMPANY = {"sony": "playstation", "microsoft": "xbox", "xbox": "microsoft"}
+
+
+def other_brands_only(source_ids: list[str], brand: str | None) -> bool:
+    """True if the sources include company pages and none is from the device's brand (cleaned, or None).
+
+    Government and other neutral sources belong to no brand, so they never cause this.
+    """
+    companies = {sid.removeprefix("vendor_").split("_")[0] for sid in source_ids} & _SOURCE_COMPANIES
+    words = set((brand or "").split())
+    words |= {_SAME_COMPANY[word] for word in words if word in _SAME_COMPANY}
+    return bool(companies) and not companies & words

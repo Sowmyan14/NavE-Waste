@@ -525,7 +525,7 @@ Rules 6 and 7 are omitted for appliance and cooling\_appliance. The first yes se
 
 ### Response assembly
 
-**next\_steps** lists the rules in order, then reviewed scenarios for the category in file order. Show scenarios for any device to every category except not\_electronic, and the battery scenario to every category except bare\_storage and not\_electronic. An object that fails validation gets all nine rules as not\_checked and no scenarios.
+**next\_steps** lists the rules that apply to the category, in order (rule 4 only for bare\_storage, rule 5 only for copier, rule 8 only for computer), then reviewed scenarios for the category in file order. Show scenarios for any device to every category except not\_electronic, and the battery scenario to every category except bare\_storage and not\_electronic. An object that fails validation gets all nine rules as not\_checked and no scenarios.
 
 **Checklist selection**
 

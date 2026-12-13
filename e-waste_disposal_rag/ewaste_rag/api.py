@@ -131,7 +131,7 @@ def _decide(obj: ObjectInput, mapping: Mapping, content: Content) -> tuple[dict,
         "assumptions": _assumptions(obj, category),
         "questions": _questions(obj, category, confirmation) if status in ("needs_info", "guidance") else [],
         "checklist_source": checklist_source,
-        "checklist": [_checklist_item(i, content) for i in items],
+        "checklist": [_checklist_item(i, content, brand) for i in items],
         "maker_link": maker,
         "next_steps": rows + _scenario_rows(content, category),
         "escalation": _escalation(escalation, content, maker) if escalation else None,
@@ -252,8 +252,12 @@ def _source_urls(content: Content, source_ids: list[str]) -> list[str]:
     return [content.sources[s]["url"] for s in source_ids if s in content.sources and content.sources[s]["url"]]
 
 
-def _checklist_item(item: dict, content: Content) -> dict:
-    return {"id": item["id"], "text": item["text"], "source_urls": _source_urls(content, item.get("source_ids") or []),
+def _checklist_item(item: dict, content: Content, brand: str | None) -> dict:
+    source_ids = item.get("source_ids") or []
+    text = item["text"]
+    if profiles.other_brands_only(source_ids, brand):
+        text += f" ({profiles.GENERAL_ADVICE})"
+    return {"id": item["id"], "text": text, "source_urls": _source_urls(content, source_ids),
             "basis": item.get("basis", "source"), "emphasize": item["emphasize"]}
 
 

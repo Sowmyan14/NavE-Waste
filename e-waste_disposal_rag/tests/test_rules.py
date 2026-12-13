@@ -11,7 +11,16 @@ def run(category="phone_tablet", state=None, intent=None):
 
 def test_rules_are_listed_in_order():
     rows = evaluate_rules("phone_tablet", {}, {})
-    assert [r["order"] for r in rows] == list(range(1, 10))
+    assert [r["order"] for r in rows] == [1, 2, 3, 6, 7, 9]
+
+
+@pytest.mark.parametrize("category, orders", [
+    ("computer", [1, 2, 3, 6, 7, 8, 9]),
+    ("bare_storage", [1, 2, 3, 4, 6, 7, 9]),
+    ("copier", [1, 2, 3, 5, 6, 7, 9]),
+])
+def test_device_specific_rules_are_listed_only_for_their_category(category, orders):
+    assert [r["order"] for r in evaluate_rules(category, {}, {})] == orders
 
 
 def test_r01_battery():
@@ -73,7 +82,7 @@ def test_r11_computer_encryption_off():
 
 def test_r12_phone_encryption_off_does_not_apply():
     applies, esc = run("phone_tablet", state={"disk_encryption": "off"})
-    assert applies[8] == "no" and esc is None
+    assert 8 not in applies and esc is None
 
 
 def test_r13_stuck_part():
@@ -89,7 +98,7 @@ def test_r14_two_reasons_first_sets_destination():
 @pytest.mark.parametrize("category", ["appliance", "cooling_appliance"])
 def test_r15_appliances_omit_rules_6_and_7(category):
     rows = evaluate_rules(category, {"powers_on": "no"}, {"disposal_route": "sell"})
-    assert [r["order"] for r in rows] == [1, 2, 3, 4, 5, 8, 9]
+    assert [r["order"] for r in rows] == [1, 2, 3, 9]
     assert decide_escalation(rows) is None
 
 

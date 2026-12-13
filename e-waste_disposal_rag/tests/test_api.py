@@ -200,7 +200,7 @@ def test_r14_two_reasons(run):
 def test_r15_washer_dead_gets_guidance_and_omits_lock_rules(run):
     result = only(run(with_label("washer", state={"powers_on": "no"})))
     assert result["status"] == "guidance"
-    assert sorted(applies(result)) == [1, 2, 3, 4, 5, 8, 9]
+    assert sorted(applies(result)) == [1, 2, 3, 9]
     assert "Contact the maker's support or a local appliance recycler." in result["notices"]
 
 
@@ -352,9 +352,9 @@ def test_cooling_appliance_with_profile_uses_only_its_own_items(run):
 
 def test_next_steps_rules_then_reviewed_scenarios_in_file_order(run):
     steps = only(run(base_request()))["next_steps"]
-    assert [s["order"] for s in steps[:9]] == list(range(1, 10))
-    assert [s["condition"] for s in steps[9:]] == ["FAKE battery scenario", "FAKE any scenario", "FAKE phone scenario"]
-    assert steps[9]["handled_by"] == "rule_1"
+    assert [s["order"] for s in steps if s["kind"] == "rule"] == [1, 2, 3, 6, 7, 9]
+    assert [s["condition"] for s in steps[6:]] == ["FAKE battery scenario", "FAKE any scenario", "FAKE phone scenario"]
+    assert steps[6]["handled_by"] == "rule_1"
 
 
 def test_battery_scenario_not_shown_for_bare_storage_and_scenarios_not_for_not_electronic(run):

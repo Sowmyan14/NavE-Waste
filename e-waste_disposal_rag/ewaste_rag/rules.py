@@ -25,6 +25,8 @@ RULES = (
     (9, "Card or drive cannot be removed", SHOP, "Ask for removal or advice"),
 )
 _LOCK_RULES = (6, 7)  # left out for appliances
+# Rules about one kind of device. Each is listed only for that category.
+_ONLY_FOR = {4: "bare_storage", 5: "copier", 8: "computer"}
 # The one answer each of the other rules waits for. Rules 4 and 5 depend on the category only.
 _RULE_FIELD = {1: "state.battery", 2: "state.ownership", 3: "intent.data_sensitivity",
                8: "state.disk_encryption", 9: "state.stuck_part"}
@@ -77,7 +79,7 @@ def missing_answers(order: int, state: dict, intent: dict) -> list[str]:
 
 
 def evaluate_rules(category: str, state: dict, intent: dict) -> list[dict]:
-    """The ordered rule rows with applies set to yes, no or not_checked."""
+    """The ordered rows of the rules for this category, with applies set to yes, no or not_checked."""
     locked, at_risk = _locked(state, intent), _at_risk(intent)
     if locked == "yes" and at_risk == "yes":
         r6 = "yes"
@@ -91,21 +93,19 @@ def evaluate_rules(category: str, state: dict, intent: dict) -> list[dict]:
         r7 = "no"
     else:
         r7 = "not_checked"
-    if category == "computer":
-        r8 = _answer_rule(state.get("disk_encryption"), "off", "on")
-    else:
-        r8 = "no"
     applies = {
         1: _answer_rule(state.get("battery"), "swollen_or_damaged", "ok"),
         2: _answer_rule(state.get("ownership"), "work_school", "personal"),
         3: _answer_rule(intent.get("data_sensitivity"), "high", "personal"),
-        4: "yes" if category == "bare_storage" else "no",
-        5: "yes" if category == "copier" else "no",
-        6: r6, 7: r7, 8: r8,
+        4: "yes",  # listed only for bare_storage
+        5: "yes",  # listed only for copier
+        6: r6, 7: r7,
+        8: _answer_rule(state.get("disk_encryption"), "off", "on"),
         9: _answer_rule(state.get("stuck_part"), "yes", "no"),
     }
     skip = _LOCK_RULES if category in config.APPLIANCE_CATEGORIES else ()
-    return [_row(rule, applies[rule[0]]) for rule in RULES if rule[0] not in skip]
+    return [_row(rule, applies[rule[0]]) for rule in RULES
+            if rule[0] not in skip and _ONLY_FOR.get(rule[0], category) == category]
 
 
 def decide_escalation(rows: list[dict]) -> dict | None:
