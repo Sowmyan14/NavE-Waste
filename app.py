@@ -85,7 +85,7 @@ RAG_DB = RAG_DIR / rag_config.DEFAULT_DB
 
 # Friendlier text for the answer values the RAG accepts. Keyed by (field, value), then by value.
 ANSWER_TEXT = {
-    "unknown": "Not sure",
+    "unknown": "Unsure",
     "ok": "No, it looks fine",
     "swollen_or_damaged": "Yes, swollen or damaged",
     "personal": "Personal",
@@ -196,11 +196,15 @@ def ask_situation(device: str | None, photo_id: str) -> dict:
         for field, _assumed, prompt, allowed in ASSUMPTIONS:
             if field == "state.disk_encryption" and category != "computer":
                 continue
-            answers[field] = st.selectbox(
+            # Buttons instead of a dropdown. Clicking the selected button again clears it, so
+            # "no selection" is read as "unknown" (Unsure), the same as the default.
+            choice = st.segmented_control(
                 prompt, ["unknown", *allowed],
                 format_func=lambda value, field=field: answer_text(field, value),
+                default="unknown",
                 key=f"{field}-{photo_id}",
             )
+            answers[field] = choice or "unknown"
     return answers
 
 
@@ -317,8 +321,11 @@ STATUS_BADGE = {
 
 
 def show_dropoff(d: Site, device: str):
-    """One site's card, with a badge that says whether the site takes the device."""
-    with st.container(border=True):
+    """One site's card, with a badge that says whether the site takes the device.
+
+    ``height="stretch"`` makes the card as tall as the tallest card in its row.
+    """
+    with st.container(border=True, height="stretch"):
         st.markdown(f"**{d.name}**")
         st.markdown(STATUS_BADGE[d.device_status].format(device=device))
         st.write(f"{d.address} · {d.distance_mi} mi")
@@ -497,8 +504,16 @@ if plan and image is not None:
                     coverage = f"The drop-off data does not say who takes this kind of device ({device}), so call ahead."
                 st.write(f"{len(sites)} {noun} {area}, nearest first. {coverage}")
             # Every nearby site is listed; the badge on each card says whether it takes the device.
-            for d in sites:
-                show_dropoff(d, device)
+            # Two cards per row, nearest first (left to right, then down).
+            # A horizontal container (not st.columns) so the cards in a row share one height.
+            for i in range(0, len(sites), 2):
+                pair = sites[i:i + 2]
+                with st.container(horizontal=True, gap="medium"):
+                    for d in pair:
+                        show_dropoff(d, device)
+                    if len(pair) == 1:  # keeps a lone last card at half width
+                        with st.container(height="stretch"):
+                            st.markdown("&nbsp;")  # an empty container is not drawn, so give it content
             if sites:
                 st.caption("Drop-off site locations are from NYC Open Data. Contact details also come from "
                            "OpenStreetMap (© OpenStreetMap contributors) and the sites' own websites. "
