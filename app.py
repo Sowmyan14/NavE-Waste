@@ -4,6 +4,7 @@ import logging
 import os
 import sys
 import threading
+import time
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
@@ -23,7 +24,7 @@ for src in (str(ROOT), CLASSIFIER_SRC, str(RAG_DIR)):
 from electronics_classifier import ElectronicsClassificationPipeline
 from electronics_classifier.cli import FAKE_SETS, InputError, load_image
 from electronics_classifier.config import ConfigError
-from ewaste_locator.find_recyclers import LocatorError, normalize_zip
+from ewaste_locator.find_recyclers import LocatorError, find_recyclers, normalize_zip
 from ewaste_rag import config as rag_config
 from ewaste_rag import rules as rag_rules
 from ewaste_rag import store as rag_store
@@ -122,14 +123,31 @@ def get_classifier():
 # Keyed on the photo, so a rerun during a slow classification waits for it instead of repeating it.
 @st.cache_data(show_spinner=False, max_entries=8)
 def classify(photo: bytes):
-    """Return the annotated image and the detected items, most confident first."""
+    """Return the annotated image, the detected items (most confident first) and the timings.
+
+    The timings are measured here, inside the cache, so a cached rerun still shows how long the
+    real run took instead of about zero.
+    """
     image = load_image(io.BytesIO(photo))
-    pipeline, lock = get_classifier()
+    start = time.perf_counter()
+    pipeline, lock = get_classifier()  # slow only the first time: it loads the models
+    loaded = time.perf_counter()
     with lock:
         annotated, result = pipeline.run(image)
+    done = time.perf_counter()
     items = [item.model_dump(by_alias=True) for item in result.items]
     items.sort(key=lambda item: item["detector_confidence"], reverse=True)
-    return annotated, items
+    return annotated, items, {"load_s": loaded - start, "run_s": done - loaded}
+
+
+def classifier_label() -> str:
+    if USE_FAKES:
+        return "fake models"
+    return "OpenRouter" if VLM_PROVIDER == "openrouter" else "local model"
+
+
+def seconds(value: float) -> str:
+    return f"{value:.1f} s"
 
 
 def describe(item: dict) -> str:
@@ -348,9 +366,10 @@ with right:
         # Widget keys include the photo, so a choice never carries over to the next photo.
         photo_id = hashlib.sha256(photo).hexdigest()[:12]
         classifier_error = None
+        timing = None
         try:
             with st.spinner("Identifying device... this can take several minutes."):
-                annotated, items = classify(photo)
+                annotated, items, timing = classify(photo)
         except (ConfigError, ImportError, OSError) as exc:
             classifier_error = f"The classifier could not start: {exc}"
             st.error(classifier_error)
@@ -385,6 +404,12 @@ with right:
                 if code in WARNING_TEXT:
                     st.caption(WARNING_TEXT[code])
 
+        if timing:
+            text = f":material/timer: Image analyzed in {seconds(timing['run_s'])} ({classifier_label()})"
+            if timing["load_s"] >= 1:  # only the first photo after a server start pays this
+                text += f", plus {seconds(timing['load_s'])} to load the models"
+            st.caption(text)
+
         match = match_device(item["attributes"]["category"]) if item else None
         detected = match.name if match else None
         device = st.selectbox(
@@ -408,12 +433,28 @@ with right:
                 st.error(str(exc))
             else:
                 with st.spinner("Preparing your disposal plan..."):
+                    start = time.perf_counter()
                     db_path, model, problem = get_rag()
                     detection = Detection(items, annotated, item["id"] if item else None,
                                           classifier_error)
+                    # make_plan writes the wipe steps, then looks up drop-offs. Timing the
+                    # lookup on its own lets the rest be reported as the wipe-step time.
+                    lookup = {"s": 0.0}  # a dict, since this is module-level code (no nonlocal)
+
+                    def timed_find(*args, **kwargs):
+                        t = time.perf_counter()
+                        try:
+                            return find_recyclers(*args, **kwargs)
+                        finally:
+                            lookup["s"] += time.perf_counter() - t
+
                     st.session_state.plan = make_plan(
                         device, zip_code, image, detection, answers,
-                        Deps(model=model, db_path=db_path, today=date.today()), setup_problem=problem)
+                        Deps(model=model, db_path=db_path, today=date.today()), setup_problem=problem,
+                        find=timed_find)
+                    total_s = time.perf_counter() - start
+                    st.session_state.plan_timing = {"wipe_s": total_s - lookup["s"],
+                                                    "dropoff_s": lookup["s"]}
         if not zip_code:
             st.caption("Enter a ZIP code to continue.")
  
@@ -421,6 +462,10 @@ plan = st.session_state.get("plan")
 if plan and image is not None:
     st.divider()
     st.header(f"Next Steps")
+    plan_timing = st.session_state.get("plan_timing")
+    if plan_timing:
+        st.caption(f":material/timer: Wipe steps written in {seconds(plan_timing['wipe_s'])} · "
+                   f"drop-off sites found in {seconds(plan_timing['dropoff_s'])}")
 
     tab_wipe, tab_drop = st.tabs(["Prepare your device", "Where to drop it off"])
 

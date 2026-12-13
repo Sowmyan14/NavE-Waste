@@ -26,3 +26,4 @@ electronics_classifier/test_images/
 .claude/
 
 .env
+electronics_classifier/out_openrouter
