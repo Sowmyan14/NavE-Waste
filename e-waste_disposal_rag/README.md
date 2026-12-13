@@ -4,7 +4,8 @@ A local service that takes one JSON request (the full photo, the annotated photo
 detected objects) and returns, for each object, preparation advice for safe disposal. It says when to go to a
 sanitization service, a device shop, an administrator or battery handling. **Code decides escalation.** A local
 vision model (`qwen3-vl:8b-instruct` through Ollama) only maps unfamiliar labels to categories and explains
-reviewed passages. Nothing leaves the machine, and images and question text are never stored or logged.
+reviewed passages. Nothing leaves the machine, and images and question text are never stored or logged. The model sees
+only a crop around each object, cut from the full photo.
 
 It gives guidance, not wipe steps. For the reset itself, the user follows the maker's official page.
 

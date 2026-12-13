@@ -25,6 +25,12 @@ def query_text(question: str | None, description: str, route: str | None) -> str
 _PHONE_ONLY = frozenset({"passage.ncsc_second_hand.prepare"})
 
 
+# Advice for a damaged battery, used only when the question mentions damage. Shown otherwise, the model can
+# drop the "if it is swollen" condition. A battery reported as damaged escalates and never reaches the model.
+_DAMAGE_ONLY = frozenset({"passage.epa_battery.damaged"})
+_DAMAGE_WORDS = re.compile(r"\b(swell|swollen|bulg|damag|punctur|leaking|smoking)", re.IGNORECASE)
+
+
 def _allowed_categories(category: str) -> set[str]:
     allowed = {category}
     if category not in config.APPLIANCE_CATEGORIES:
@@ -87,6 +93,8 @@ def retrieve(db_path: str | Path | None, content: Content, category: str, text: 
                 return []
         if category != "phone_tablet":  # before fusing, so another passage can take the free place
             lists = [[pid for pid in ranked if pid not in _PHONE_ONLY] for ranked in lists]
+        if not _DAMAGE_WORDS.search(text):  # text is the user's question when one was sent
+            lists = [[pid for pid in ranked if pid not in _DAMAGE_ONLY] for ranked in lists]
         return [content.passages[pid] for pid in fuse(*lists)]
     except sqlite3.DatabaseError:
         return []

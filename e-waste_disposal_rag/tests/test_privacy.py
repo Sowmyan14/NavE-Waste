@@ -1,12 +1,15 @@
 """P02, P03 and the privacy rules: nothing private is stored, logged, repeated or written to disk."""
+import io
 import os
 import sqlite3
 
+import pytest
 from PIL import Image
 
 import fixture_data as fx
 from ewaste_rag import store
 from ewaste_rag.api import Deps, assess
+from ewaste_rag.images import crop_to_object, decode_image
 from fakes import FakeModel
 
 from helpers import base_request, make_image_b64, obj_with
@@ -51,15 +54,14 @@ def test_p03_model_receives_images_without_location_metadata(run):
     model = FakeModel({"category": "no_match"})
     req["objects"][0]["classification"]["label"] = "gadget"  # forces a model call
     run(req, model)
-    import io
-    assert len(model.calls[0]["images"]) == 2
+    assert len(model.calls[0]["images"]) == 1
     for sent in model.calls[0]["images"]:
         image = Image.open(io.BytesIO(sent))
         assert not image.getexif() and b"SecretMaker" not in sent and b"Exif" not in sent[:64]
         assert max(image.size) <= 1280
 
 
-def test_large_photos_are_resized_for_the_model(run):
+def test_the_model_gets_only_the_object_cropped_from_the_resized_photo(run):
     req = base_request()
     big = make_image_b64(size=(2600, 1300))
     req["image"] = {"full": big, "annotated": big}
@@ -67,8 +69,18 @@ def test_large_photos_are_resized_for_the_model(run):
     req["objects"][0]["classification"]["label"] = "gadget"
     model = FakeModel({"category": "no_match"})
     run(req, model)
-    import io
-    assert [Image.open(io.BytesIO(i)).size for i in model.calls[0]["images"]] == [(1280, 640)] * 2
+    assert [Image.open(io.BytesIO(i)).size for i in model.calls[0]["images"]] == [(489, 489)]  # the 394 px box plus 12% a side
+
+
+@pytest.mark.parametrize("box, size", [
+    ([0, 0, 200, 150], (200, 150)),   # the whole photo stays whole
+    ([10, 10, 12, 12], (64, 64)),     # a tiny box in a corner grows, inside the photo
+])
+def test_crop_stays_inside_the_photo_and_is_never_too_small(box, size):
+    photo = decode_image(make_image_b64(size=(200, 150)))
+    x1, y1, x2, y2 = box
+    crop = crop_to_object(photo, [(x1, y1), (x2, y2)])
+    assert Image.open(io.BytesIO(crop)).size == size
 
 
 def test_visible_text_instruction_is_sent_as_data_and_system_forbids_repeating(run):

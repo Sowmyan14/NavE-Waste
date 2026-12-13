@@ -29,7 +29,7 @@ def test_e01_valid_cited_sentences_are_shown_with_notice(run):
     assert "Generated text. Check it against the sources." in result["notices"]
     assert "FAKE EPA battery" in [s["title"] for s in result["sources"]]
     call = model.calls[0]
-    assert len(call["images"]) == 2 and call["system"] == SYSTEM_PROMPT
+    assert len(call["images"]) == 1 and call["system"] == SYSTEM_PROMPT
     payload = json.loads(call["user"])
     assert payload["category"] == "phone_tablet" and payload["brand"] == "apple" and payload["object_id"] == "obj-1"
     assert "passage.battery" in [p["id"] for p in payload["passages"]]

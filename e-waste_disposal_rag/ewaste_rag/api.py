@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 
 from . import config, generate, profiles, retrieve, rules, store
+from .images import crop_to_object
 from .mapping import Mapping, clean_label, map_label
 from .profiles import Content
 from .schemas import ObjectInput, ParsedRequest, error, parse_request
@@ -58,7 +59,8 @@ def _assess_object(obj: ObjectInput, parsed: ParsedRequest, content: Content, de
         store.record_audit(deps.db_path, parsed.request_id, obj.display_id, "needs_info", None, [], versions)
         return result
 
-    images = [parsed.full.model_bytes, parsed.annotated.model_bytes]
+    # Only the object's crop goes to the model: fewer image tokens than the whole photo, so it answers sooner.
+    images = [crop_to_object(parsed.full, obj.polygon)]
     mapping = map_label(obj.object_id, obj.label, obj.category_choice, content.synonym_map(),
                         content.descriptions(), deps.model, images)
     if mapping.method in ("vlm", "unmapped"):

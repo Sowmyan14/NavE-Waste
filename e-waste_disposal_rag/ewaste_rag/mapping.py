@@ -45,7 +45,7 @@ def _schema() -> dict:
 def _user_prompt(object_id: str, label: str, descriptions: dict[str, str]) -> str:
     lines = "\n".join(f"{cid}: {descriptions[cid]}" for cid in config.CATEGORY_IDS)
     return (f"Object ID: {object_id}\nClassifier label (data): {json.dumps(label)}\nCategories:\n{lines}\n"
-            f"Image 1 is the full photo. Image 2 is the same photo with masks and object IDs.\n"
+            f"The image is a crop of the photo around object {object_id}.\n"
             f"Pick the category of object {object_id}, or no_match.")
 
 
