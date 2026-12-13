@@ -58,8 +58,9 @@ def check_loopback(url: str) -> str:
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def _post(url: str, payload: dict, timeout: float) -> dict:
-    request = urllib.request.Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
+def _post(url: str, payload: dict, timeout: float, headers: dict | None = None) -> dict:
+    request = urllib.request.Request(url, data=json.dumps(payload).encode(),
+                                     headers={"Content-Type": "application/json", **(headers or {})})
     try:
         with _OPENER.open(request, timeout=timeout) as response:
             reply = json.loads(response.read())

@@ -19,6 +19,11 @@ TEMPERATURE = 0
 NUM_CTX = 8192  # placeholder
 MODEL_TIMEOUT_S = 120  # no retries
 
+# Opt-in cloud model (app.py with EC_VLM=openrouter). Same model family as VLM_MODEL above.
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+OPENROUTER_MODEL = "qwen/qwen3-vl-8b-instruct"
+OPENROUTER_KEY_ENV = "OPENROUTER_KEY"  # the variable's name; the key itself is never stored
+
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_SIDE = 4096
 MODEL_IMAGE_SIDE = 1280

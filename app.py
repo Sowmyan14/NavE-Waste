@@ -30,6 +30,7 @@ from ewaste_rag import rules as rag_rules
 from ewaste_rag import store as rag_store
 from ewaste_rag.api import Deps
 from ewaste_rag.ollama_client import NullClient, OllamaClient, UnsafeHostError
+from ewaste_rag.openrouter_client import MissingKeyError, OpenRouterClient
 from ewaste_rag.profiles import ASSUMPTIONS, NOTICE_GENERATED
 from navewaste.devices import BY_NAME, match_device
 from navewaste.plan import (
@@ -69,8 +70,10 @@ def load_dotenv(path: Path) -> None:
 load_dotenv(ROOT / ".env")
 
 USE_FAKES = os.environ.get("EC_USE_FAKES") == "1"
-# EC_VLM=openrouter sends only the photo classifier's VLM step to OpenRouter (needs
-# OPENROUTER_KEY). Detection stays local, and the disposal guidance still uses local Ollama.
+# EC_VLM=openrouter (needs OPENROUTER_KEY) sends both model steps to OpenRouter: the classifier's
+# VLM step (brand/model/color) and the guidance model (the "why these steps matter" explanation and
+# the label-to-category fallback). Detection (RAM++, Grounding DINO, SAM) always stays local, and
+# the reviewed wipe checklist never comes from a model.
 VLM_PROVIDER = os.environ.get("EC_VLM", "local").strip().lower()
 if VLM_PROVIDER not in ("local", "openrouter"):
     raise SystemExit(f"EC_VLM must be 'local' or 'openrouter', not {VLM_PROVIDER!r}")
@@ -170,9 +173,13 @@ def get_rag():
     except (rag_store.BuildError, OSError) as exc:
         db_path, problem = None, f"The disposal guidance data could not be loaded: {exc}"
     try:
-        model = NullClient() if RAG_NO_MODEL else OllamaClient(
-            os.environ.get("OLLAMA_URL", rag_config.OLLAMA_URL))
-    except UnsafeHostError as exc:
+        if RAG_NO_MODEL:
+            model = NullClient()
+        elif VLM_PROVIDER == "openrouter":
+            model = OpenRouterClient()
+        else:
+            model = OllamaClient(os.environ.get("OLLAMA_URL", rag_config.OLLAMA_URL))
+    except (UnsafeHostError, MissingKeyError) as exc:
         model, problem = NullClient(), str(exc)
     return db_path, model, problem
 
