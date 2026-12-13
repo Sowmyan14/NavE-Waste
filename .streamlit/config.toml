@@ -1,0 +1,10 @@
+[client]
+# "minimal" hides the whole top-right menu (⋮) and the developer options (Deploy, Rerun, Clear cache).
+# Use "viewer" to bring back the viewer menu (print, theme), or "auto" to restore everything.
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"  # always dark: the menu that held the theme switch is hidden above
+# Gap above the page title. Streamlit's default (about 6rem) leaves room for the toolbar,
+# which is hidden now, so the content can start near the top.
+paddingTop = "1.5rem"
