@@ -24,3 +24,5 @@ electronics_classifier/test_images/
 
 # Claude Code local settings
 .claude/
+
+.env

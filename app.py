@@ -53,7 +53,26 @@ WARNING_TEXT = {
     "SMALL_CROP": "The device is small in the photo. A closer photo may work better.",
 }
 
+def load_dotenv(path: Path) -> None:
+    """Read KEY=VALUE lines from .env. Variables already set in the shell win."""
+    if not path.is_file():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip("'\""))
+
+
+load_dotenv(ROOT / ".env")
+
 USE_FAKES = os.environ.get("EC_USE_FAKES") == "1"
+# EC_VLM=openrouter sends only the photo classifier's VLM step to OpenRouter (needs
+# OPENROUTER_KEY). Detection stays local, and the disposal guidance still uses local Ollama.
+VLM_PROVIDER = os.environ.get("EC_VLM", "local").strip().lower()
+if VLM_PROVIDER not in ("local", "openrouter"):
+    raise SystemExit(f"EC_VLM must be 'local' or 'openrouter', not {VLM_PROVIDER!r}")
 RAM_CHECKPOINT = Path(CLASSIFIER_SRC).parent / "checkpoints" / "ram_plus_swin_large_14m.pth"
 
 # EWASTE_RAG_NO_MODEL=1 skips Ollama: the rules and reviewed content still work without it.
@@ -96,7 +115,8 @@ def get_classifier():
         # The config's checkpoint path is relative to the working directory, and Streamlit is
         # started from the repo root, so point at the file absolutely.
         sets = [f"pipeline.detector.params.ram_checkpoint={RAM_CHECKPOINT}"]
-    return ElectronicsClassificationPipeline(sets=sets), threading.Lock()
+    presets = ["openrouter"] if VLM_PROVIDER == "openrouter" and not USE_FAKES else []
+    return ElectronicsClassificationPipeline(presets=presets, sets=sets), threading.Lock()
 
 
 # Keyed on the photo, so a rerun during a slow classification waits for it instead of repeating it.
@@ -292,10 +312,7 @@ def show_dropoff(d: Site, device: str):
 st.title("NavE-Waste")
 st.caption("Upload an image of your old device to get safe wipe steps and nearby drop-off sites")
 
-with st.sidebar:
-    st.title("ADDITIONAL INFO")
-    st.divider()
-    st.caption("General guidance only. Confirm steps with the manufacturer.")
+upload_round = st.session_state.get("round", 0)
 
 left, right = st.columns([1, 1], gap="large")
  
@@ -303,9 +320,10 @@ with left:
     st.subheader("1. Add a photo")
     source = st.radio("Input", ["Upload", "Camera"], horizontal=True, label_visibility="collapsed")
     if source == "Upload":
-        file = st.file_uploader("Device photo", type=["jpg", "jpeg", "png", "heic"])
+        file = st.file_uploader("Device photo", type=["jpg", "jpeg", "png", "heic"],
+                                key=f"upload-{upload_round}")
     else:
-        file = st.camera_input("Take a photo")
+        file = st.camera_input("Take a photo", key=f"camera-{upload_round}")
  
     photo = file.getvalue() if file else None
     image = None
@@ -380,7 +398,7 @@ with right:
         answers = ask_situation(device, photo_id)
 
         st.header("Your location")
-        zip_code = st.text_input("ZIP code", max_chars=5, placeholder="12345")
+        zip_code = st.text_input("ZIP code", max_chars=5, placeholder="12345", key="zip")
 
         if st.button("Get disposal plan", type="primary", disabled=not (zip_code and device)):
             st.session_state.pop("plan", None)  # do not keep showing the plan for another ZIP
