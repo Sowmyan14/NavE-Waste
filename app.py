@@ -521,8 +521,15 @@ with right:
         st.header("Your location")
         zip_code = st.text_input("ZIP code", max_chars=5, placeholder="12345", key="zip")
 
+        # What the plan was made from. If any of it changes, the plan no longer fits.
+        inputs = (device, tuple(sorted(answers.items())), zip_code)
+        if "plan" in st.session_state and st.session_state.get("plan_inputs") != inputs:
+            st.session_state.pop("plan", None)
+            st.info("Your answers changed. Click **Get disposal plan** to update the next steps.")
+
         if st.button("Get disposal plan", type="primary", disabled=not (zip_code and device)):
             st.session_state.pop("plan", None)  # do not keep showing the plan for another ZIP
+            st.session_state.plan_inputs = inputs
             try:
                 zip_code = normalize_zip(zip_code)
             except LocatorError as exc:
