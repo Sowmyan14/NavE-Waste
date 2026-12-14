@@ -78,7 +78,7 @@ pipeline:
 
 rendering:
   output_format: png                      # png | jpeg
-  label_template: "{id} {category} | {brand} {model} | {color} | {confidence:.2f}"
+  label_template: "{id} {category} | {brand} {model} | {color}"
   stroke_scale: 1.0
   font_scale: 1.0
   mask_alpha: 0.35

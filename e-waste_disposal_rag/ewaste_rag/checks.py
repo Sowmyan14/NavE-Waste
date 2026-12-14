@@ -1,4 +1,5 @@
-"""Checks on the generated explanation. Any failure drops the whole explanation.
+"""Checks on the generated explanation. A format failure or unsafe content drops the whole explanation;
+a sentence that claims more than its cited passages say is dropped on its own.
 
 The word lists are a coarse filter: they can block harmless sentences and miss unsafe ones.
 """
@@ -44,6 +45,28 @@ _TRASH = _words(("trash", "garbage", "rubbish", "landfill", "household waste", "
 _NEGATION = re.compile(r"(?<!\w)(?:not|never|no|avoid|nor|cannot|keep|stay)(?!\w)|n['’]t(?!\w)", re.IGNORECASE)
 
 
+# Words that make a claim stronger or attribute it to someone. A sentence may use one only if a passage it
+# cites uses a word from the same group. This compares words, not meaning.
+_STRONG: tuple[re.Pattern, ...] = tuple(_words(group) for group in (
+    ("must", "require", "requires", "required", "requiring", "requirement", "requirements", "mandatory",
+     "mandates", "mandated"),
+    ("ensure", "ensures", "ensured", "ensuring", "guarantee", "guarantees", "guaranteeing"),
+    ("law", "laws", "legal", "legally", "illegal"),
+    ("always",),
+    ("EPA", "Environmental Protection Agency"),
+    ("NCSC", "National Cyber Security Centre"),
+    ("FTC", "Federal Trade Commission"),
+    ("NIST", "National Institute of Standards and Technology"),
+    ("government", "federal"),
+))
+
+
+def overstates(text: str, cited: str) -> bool:
+    """True if the text uses a strong word or a name that the cited passage text does not support."""
+    text, cited = (unicodedata.normalize("NFKC", value) for value in (text, cited))
+    return any(group.search(text) and not group.search(cited) for group in _STRONG)
+
+
 def blocked_reason(text: str) -> str | None:
     normalized = unicodedata.normalize("NFKC", text)
     for name, pattern in _BLOCKS:
@@ -55,8 +78,11 @@ def blocked_reason(text: str) -> str | None:
     return None
 
 
-def check_explanation(raw: object, retrieved_ids: set[str]) -> list[dict] | None:
-    """The validated sentences, or None if the format or any sentence fails."""
+def check_explanation(raw: object, passages: dict[str, str]) -> list[dict] | None:
+    """The validated sentences, or None. ``passages`` maps each retrieved passage ID to its source and text.
+
+    None if the format fails, any sentence has unsafe content, or every sentence overstates.
+    """
     try:
         data = json.loads(raw) if isinstance(raw, str) else raw
     except ValueError:
@@ -74,9 +100,11 @@ def check_explanation(raw: object, retrieved_ids: set[str]) -> list[dict] | None
         if not isinstance(text, str) or not text.strip() or len(text) > config.MAX_SENTENCE_CHARS:
             return None
         if (not isinstance(ids, list) or not ids
-                or not all(isinstance(i, str) and i in retrieved_ids for i in ids)):
+                or not all(isinstance(i, str) and i in passages for i in ids)):
             return None
         if blocked_reason(text):
             return None
+        if overstates(text, " ".join(passages[i] for i in ids)):
+            continue
         checked.append({"text": text.strip(), "passage_ids": list(dict.fromkeys(ids))})
-    return checked
+    return checked or None

@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from ewaste_rag import config
 from ewaste_rag.checks import blocked_reason, check_explanation
 from ewaste_rag.generate import SYSTEM_PROMPT
 from fakes import FakeModel, timeout
@@ -12,6 +13,8 @@ from helpers import base_request, obj_with
 
 GOOD = {"sentences": [{"text": "Stop charging a swollen battery and ask a hazardous waste program for help.",
                        "passage_ids": ["passage.battery"]}]}
+
+PASSAGES = {"passage.battery": "A swollen battery is a fire risk."}
 
 
 def request(question="swollen lithium battery"):
@@ -35,7 +38,7 @@ def test_e01_valid_cited_sentences_are_shown_with_notice(run):
     assert "passage.battery" in [p["id"] for p in payload["passages"]]
     # The checklist is not sent, so the model cannot restate its items under an unrelated passage ID.
     assert "checklist" not in payload and "FAKE check the battery" not in call["user"]
-    assert call["schema"]["properties"]["sentences"]["maxItems"] == 4
+    assert call["schema"]["properties"]["sentences"]["maxItems"] == config.MAX_SENTENCES
 
 
 def test_the_default_query_also_retrieves_without_a_question(run):
@@ -77,7 +80,7 @@ def test_word_filter_does_not_block_harmless_substrings(text):
 
 @pytest.mark.parametrize("raw", [
     "not json", "[]", {"sentences": []}, {"sentences": "x"}, {"other": 1},
-    {"sentences": [{"text": "a", "passage_ids": ["passage.battery"]}] * 5},
+    {"sentences": [{"text": "a", "passage_ids": ["passage.battery"]}] * (config.MAX_SENTENCES + 1)},
     {"sentences": [{"text": "x" * 301, "passage_ids": ["passage.battery"]}]},
     {"sentences": [{"text": "Fine.", "passage_ids": []}]},
     {"sentences": [{"text": "Fine."}]},
@@ -86,14 +89,42 @@ def test_word_filter_does_not_block_harmless_substrings(text):
     {"sentences": [{"text": "Fine.", "passage_ids": [5]}]},
 ])
 def test_format_failures(raw):
-    assert check_explanation(raw, {"passage.battery"}) is None
+    assert check_explanation(raw, PASSAGES) is None
 
 
-def test_format_accepts_four_sentences_and_dedupes_ids():
+def test_format_accepts_the_most_sentences_and_dedupes_ids():
     raw = {"sentences": [{"text": f"Sentence {n}.", "passage_ids": ["passage.battery", "passage.battery"]}
-                         for n in range(4)]}
-    checked = check_explanation(json.dumps(raw), {"passage.battery"})
-    assert len(checked) == 4 and checked[0]["passage_ids"] == ["passage.battery"]
+                         for n in range(config.MAX_SENTENCES)]}
+    checked = check_explanation(json.dumps(raw), PASSAGES)
+    assert len(checked) == config.MAX_SENTENCES and checked[0]["passage_ids"] == ["passage.battery"]
+
+
+def _sentences(*texts):
+    return {"sentences": [{"text": t, "passage_ids": ["p"]} for t in texts]}
+
+
+@pytest.mark.parametrize("text", ["This is required by the standard.", "You must do it.", "It ensures safety.",
+                                  "The EPA says so.", "It is the law.", "Always do this."])
+def test_an_overstated_sentence_is_dropped_on_its_own(text):
+    checked = check_explanation(_sentences("Back up first.", text), {"p": "Recyclers can be certified."})
+    assert [s["text"] for s in checked] == ["Back up first."]
+    assert check_explanation(_sentences(text), {"p": "Recyclers can be certified."}) is None
+
+
+def test_strong_words_are_kept_when_the_cited_passage_supports_them():
+    passages = {"p": "The Environmental Protection Agency requires this."}
+    assert len(check_explanation(_sentences("The EPA says you must do this."), passages)) == 1
+
+
+def test_support_must_come_from_a_cited_passage():
+    assert check_explanation(_sentences("You must do it."), {"p": "You can.", "q": "You must."}) is None
+
+
+def test_a_passage_may_be_attributed_to_its_own_publisher_only():
+    from ewaste_rag.generate import _support
+    passages = {"p": _support({"source_id": "epa_battery", "text": "Batteries can cause fires."})}
+    assert check_explanation(_sentences("The EPA says batteries can cause fires."), passages)
+    assert check_explanation(_sentences("The NCSC says batteries can cause fires."), passages) is None
 
 
 def test_e09_escalation_never_calls_the_explanation_model(run):

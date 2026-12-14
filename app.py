@@ -49,7 +49,7 @@ st.set_page_config(page_title="NavE-Waste", layout="wide")
 
 WARNING_TEXT = {
     "CATEGORY_MISMATCH": "The two models disagree about this device. Please check the type.",
-    "LOW_DETECTOR_CONFIDENCE": "Low confidence. Please check the type.",
+    "LOW_DETECTOR_CONFIDENCE": "Please check the type.",
     "VLM_PARSE_FAILED": "The device details could not be read.",
     "MODEL_UNVERIFIED": "A model name was suggested but could not be confirmed in the photo.",
     "SMALL_CROP": "The device is small in the photo. A closer photo may work better.",
@@ -217,7 +217,7 @@ def show_escalation(escalation: Escalation):
     """One red box: where to get help, why (when there is more than one reason) and the links."""
     where = DESTINATION_TEXT.get(escalation.destination, escalation.destination)
     parts = [f"**Get help from {where}.** {escalation.what_to_do}."]
-    if len(escalation.reasons) > 1:
+    if escalation.reasons:
         parts.append("**Why**")
         parts.append("\n".join(
             f"- {reason.condition} → {DESTINATION_TEXT.get(reason.go_to, reason.go_to)}: "
@@ -291,7 +291,7 @@ def show_guidance(plan: DisposalPlan):
 
     notices = [n for n in g.notices if n != NOTICE_GENERATED]  # shown under the explanation
     assumed = [f"{a.correct_it} *{answer_text(a.field, a.value)}*"
-               for a in g.assumptions if a.value != "unknown"]
+               for a in g.assumptions]
 
     has_steps = bool(g.checklist or g.maker_link or g.explanation)
     has_cautions = bool(g.warnings or notices or assumed)
@@ -311,6 +311,89 @@ def show_guidance(plan: DisposalPlan):
         st.caption("All sources: " + " · ".join(
             f"[{s.title}]({s.url})" if s.url else s.title for s in g.sources))
     st.caption(g.disclaimer)
+
+
+def plain(value) -> str:
+    """A RAG code such as not_checked as words."""
+    return "none" if value is None else str(value).replace("_", " ")
+
+
+def step_texts(steps: list[dict] | None) -> str:
+    return "; ".join(step["text"] for step in steps or [])
+
+
+def show_outcome(field: str, outcome: dict):
+    """What one answer to a follow-up question would change."""
+    changes = [f"status: {plain(outcome['status'])}", f"{outcome['checklist_step_count']} steps"]
+    if outcome["escalation"]:
+        where = outcome["escalation"]["destination"]
+        changes.append(f"get help from {DESTINATION_TEXT.get(where, where)}: {outcome['escalation']['what_to_do']}")
+    if outcome["destination_may_change"]:
+        changes.append("the destination may still change")
+    for label, key in (("adds", "checklist_added"), ("removes", "checklist_removed"),
+                       ("emphasizes", "checklist_emphasized")):
+        if outcome[key]:
+            changes.append(f"{label}: {step_texts(outcome[key])}")
+    if outcome["maker_link_change"]:
+        changes.append(f"maker link {outcome['maker_link_change']} {outcome['maker_link'] or ''}".strip())
+    for label, key in (("new notice", "notices_added"), ("drops notice", "notices_removed")):
+        changes += [f"{label}: {notice}" for notice in outcome[key]]
+    for label, key in (("new warning", "scenarios_added"), ("drops warning", "scenarios_removed")):
+        changes += [f"{label}: {row['condition']}" for row in outcome[key]]
+    changes += [f"rule {row['order']} still needs: {', '.join(row['needs'])}" for row in outcome["still_to_check"]]
+    st.markdown(f"**{answer_text(field, outcome['answer'])}**\n\n" + "\n".join(f"- {c}" for c in changes))
+
+
+def show_report(response: dict):
+    """The RAG response in full detail, including much of what the other tabs leave out."""
+    errors = response["errors"]
+    for e in errors:
+        st.error(e["message"])
+    for result in response["results"]:
+        st.markdown(f"**Status:** {plain(result['status'])} · **Checklist used:** {plain(result['checklist_source'])}")
+        for e in result["errors"]:
+            st.warning(e["message"])
+
+    # A request that failed as a whole has its rule rows at the top level.
+    rows = response["next_steps"] + [row for r in response["results"] for row in r["next_steps"]]
+    scenarios = [row for row in rows if row["kind"] == "scenario"]
+    if scenarios:
+        st.markdown("##### Situations to watch for")
+        st.markdown("\n".join(f"- **{r['condition']}:** {r['go_to_text']}" for r in scenarios))
+
+    for result in response["results"]:
+        if result["checklist"]:
+            st.markdown("##### Checklist")
+            st.markdown("\n".join(
+                f"{i}. {step['text']} (basis: {plain(step['basis'])}{', important' if step['emphasize'] else ''}) "
+                + " ".join(f"[source]({url})" for url in step["source_urls"])
+                for i, step in enumerate(result["checklist"], 1)))
+        if result["maker_link"]:
+            st.markdown(f"**Maker's reset guide:** {result['maker_link']}")
+        if result["explanation"]:
+            st.markdown("##### Explanation")
+            st.markdown("\n".join(f"- {s['text']} (passages: {', '.join(s['passage_ids'])})"
+                                  for s in result["explanation"]))
+        if result["notices"]:
+            st.markdown("##### Notices")
+            st.markdown("\n".join(f"- {notice}" for notice in result["notices"]))
+        if result["assumptions"]:
+            st.markdown("##### Assumptions")
+            st.markdown("\n".join(f"- {a['correct_it']} Assumed: *{answer_text(a['field'], a['value'])}*"
+                                  for a in result["assumptions"]))
+        if result["questions"]:
+            st.markdown("##### Open questions, and what each answer would change")
+            for question in result["questions"]:
+                with st.expander(question["prompt"]):
+                    for outcome in question["outcomes"]:
+                        show_outcome(question["field"], outcome)
+        if result["sources"]:
+            st.markdown("##### Sources")
+            st.markdown("\n".join(
+                "- " + (f"[{s['title']}]({s['url']})" if s["url"] else s["title"])
+                + f" · license: {s['license']} · checked {s['checked_on']}" for s in result["sources"]))
+
+    st.caption(response["disclaimer"])
 
 
 STATUS_BADGE = {
@@ -412,8 +495,7 @@ with right:
                 )
                 item = items[number]
             st.image(annotated, width="stretch")
-            st.write(f"Detected: **{describe(item)}** "
-                     f"({item['detector_confidence']:.0%} detection confidence)")
+            st.write(f"Detected: **{describe(item)}**")
             for code in item["warnings"]:
                 if code in WARNING_TEXT:
                     st.caption(WARNING_TEXT[code])
@@ -481,10 +563,16 @@ if plan and image is not None:
         st.caption(f":material/timer: Wipe steps written in {seconds(plan_timing['wipe_s'])} · "
                    f"drop-off sites found in {seconds(plan_timing['dropoff_s'])}")
 
-    tab_wipe, tab_drop = st.tabs(["Prepare your device", "Where to drop it off"])
+    tab_wipe, tab_drop, tab_report = st.tabs(["Prepare your device", "Where to drop it off", "Full report"])
 
     with tab_wipe:
         show_guidance(plan)
+
+    with tab_report:
+        if plan.rag_response:
+            show_report(plan.rag_response)
+        else:
+            st.info("The guidance step returned no response. See the first tab.")
 
     with tab_drop:
         for p in plan.problems_from("dropoffs"):

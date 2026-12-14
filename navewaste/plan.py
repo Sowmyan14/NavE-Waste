@@ -149,6 +149,7 @@ class DisposalPlan(BaseModel):
     guidance: Guidance | None  # None: the step failed, see problems
     dropoffs: Dropoffs | None  # None: the step failed, see problems
     problems: list[Problem]
+    rag_response: dict | None = None  # everything assess() returned, unfiltered
 
     def problems_from(self, source: Source) -> list[Problem]:
         return [p for p in self.problems if p.source == source]
@@ -229,10 +230,12 @@ def build_rag_request(request_id: str, device: Device, image: np.ndarray, annota
     }
 
 
-def _guidance(request: dict, deps: Deps) -> tuple[Guidance | None, list[Problem]]:
-    def failed(message: str) -> tuple[None, list[Problem]]:
+def _guidance(request: dict, deps: Deps) -> tuple[Guidance | None, list[Problem], dict | None]:
+    response = None
+
+    def failed(message: str) -> tuple[None, list[Problem], dict | None]:
         return None, [Problem(source="guidance", level="error",
-                              message=f"Disposal guidance is unavailable: {message}")]
+                              message=f"Disposal guidance is unavailable: {message}")], response
 
     try:
         response = assess(request, deps)
@@ -248,7 +251,7 @@ def _guidance(request: dict, deps: Deps) -> tuple[Guidance | None, list[Problem]
         logging.exception("Disposal guidance failed")
         return failed("an unexpected error occurred.")
     return guidance, [Problem(source="guidance", level="warning", message=e["message"])
-                      for e in result["errors"]]
+                      for e in result["errors"]], response
 
 
 def _dropoffs(device: Device, zip_code: str, find: Callable) -> tuple[Dropoffs | None, list[Problem]]:
@@ -292,7 +295,7 @@ def make_plan(device: str, zip_code: str, image: np.ndarray, detection: Detectio
         problems.append(Problem(source="guidance", level="notice", message=setup_problem))
 
     request = build_rag_request(request_id, row, image, detection.annotated, item, answers)
-    guidance, guidance_problems = _guidance(request, deps)
+    guidance, guidance_problems, rag_response = _guidance(request, deps)
     dropoffs, dropoff_problems = _dropoffs(row, zip_code, find)
 
     return DisposalPlan(
@@ -308,4 +311,5 @@ def make_plan(device: str, zip_code: str, image: np.ndarray, detection: Detectio
         guidance=guidance,
         dropoffs=dropoffs,
         problems=problems + guidance_problems + dropoff_problems,
+        rag_response=rag_response,
     )

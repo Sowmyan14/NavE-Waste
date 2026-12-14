@@ -41,7 +41,7 @@ RRF_K = 60
 KEEP = 4
 MIN_COSINE = 0.50  # placeholder
 
-MAX_SENTENCES = 4
+MAX_SENTENCES = 6
 MAX_SENTENCE_CHARS = 300
 REVIEW_DAYS = 90
 EXPIRY_WARN_DAYS = 30  # `build` warns when visible records expire within this many days
