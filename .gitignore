@@ -28,6 +28,5 @@ electronics_classifier/test_images/
 .env
 electronics_classifier/out_openrouter
 
-.vscode/
 # Editor settings
 .vscode/
