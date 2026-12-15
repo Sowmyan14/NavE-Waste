@@ -4,6 +4,8 @@ NavE-Waste helps you get rid of old electronics safely. Upload a photo of a devi
 ZIP code. The app identifies the device, tells you how to prepare it for disposal, and lists
 electronics drop-off sites in New York City.
 
+**Technical details about each part of the program is listed in the README for each of their folder**
+
 ## Features
 
 - **Device recognition** from a photo (JPEG, PNG or HEIC).
@@ -50,7 +52,7 @@ ollama pull qwen3-vl:8b-instruct
 streamlit run app.py
 ```
 
-Then open the address that Streamlit prints (usually <http://localhost:8501>), upload a photo,
+Then open the address that Streamlit prints, upload a photo,
 check the detected device, enter a ZIP code and select **Get disposal plan**.
 
 To try the app without loading any models:
@@ -62,6 +64,7 @@ EC_USE_FAKES=1 streamlit run app.py
 Device recognition then returns placeholder results.
 
 ## Configuration
+### To increase speed by hosting qwen3-vl:8b-instruct on OpenRouter:
 
 Set these in your shell or in a `.env` file in the repository root. Never commit `.env`.
 
@@ -74,6 +77,8 @@ Set these in your shell or in a `.env` file in the repository root. Never commit
 | `EC_USE_FAKES` | `1` replaces the models with fakes |
 
 With `EC_VLM=openrouter`, your photo and cropped parts of it are sent to OpenRouter.
+
+**You must obtain your own API key**
 
 ## Command-line tools
 
