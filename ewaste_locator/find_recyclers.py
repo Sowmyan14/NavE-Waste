@@ -9,6 +9,9 @@ Import:  from ewaste_locator.find_recyclers import find_recyclers
 
 Distances are straight-line miles from the center of the ZIP code, not driving miles.
 
+NYC ZIP code centers come from data/nyc_zip_centers.csv (US Census Bureau, 2026 ZCTA Gazetteer
+file). pgeocode is used only for ZIP codes outside NYC, because it misplaces some NYC ones.
+
 What each site accepts comes from data/acceptance.csv: "yes", "no" or blank (not known yet).
 """
 
@@ -31,6 +34,16 @@ else:
 
 RADIUS_MILES = 5
 ACCEPTANCE_FILE = CSV_FILE.parent / "acceptance.csv"
+ZIP_CENTERS_FILE = CSV_FILE.parent / "nyc_zip_centers.csv"
+
+# The first digits of every NYC ZIP code.
+BOROUGH_PREFIXES = {
+    "Manhattan": ("100", "101", "102"),
+    "Staten Island": ("103",),
+    "Bronx": ("104",),
+    "Brooklyn": ("112",),
+    "Queens": ("11004", "11005", "111", "113", "114", "116"),
+}
 
 # The devices a user can ask about. They are also the column names in acceptance.csv.
 DEVICES = (
@@ -78,6 +91,22 @@ def normalize_zip(text):
 
 
 @lru_cache(maxsize=1)
+def nyc_zip_centers():
+    """Return {ZIP code: (latitude, longitude)} for the NYC ZIP codes the Census maps."""
+    with ZIP_CENTERS_FILE.open(newline="", encoding="utf-8") as file:
+        return {row["zip"]: (float(row["latitude"]), float(row["longitude"]))
+                for row in csv.DictReader(file)}
+
+
+def nyc_borough(zip_code):
+    """Return the borough of a NYC ZIP code, or None for a ZIP code outside NYC."""
+    for borough, prefixes in BOROUGH_PREFIXES.items():
+        if zip_code.startswith(prefixes):
+            return borough
+    return None
+
+
+@lru_cache(maxsize=1)
 def zip_database():
     """Load the US ZIP code table. Downloaded once, then read from a local cache."""
     return pgeocode.Nominatim("us")
@@ -86,6 +115,13 @@ def zip_database():
 def locate_zip(zip_code):
     """Return (latitude, longitude, "City, ST") for the center of a ZIP code."""
     zip_code = normalize_zip(zip_code)
+    borough = nyc_borough(zip_code)
+    if borough:
+        center = nyc_zip_centers().get(zip_code)
+        if not center:  # a PO box or single-building ZIP code, or one that does not exist
+            raise LocatorError(f"ZIP code {zip_code} has no mapped area. "
+                               "Please enter a nearby residential ZIP code.")
+        return *center, f"{borough}, NY"
     try:
         row = zip_database().query_postal_code(zip_code)
     except OSError as exc:  # includes network errors during the first download
