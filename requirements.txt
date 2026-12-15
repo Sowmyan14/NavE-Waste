@@ -1,0 +1,44 @@
+# Everything needed to run all systems in this repository.
+# Streamlit Community Cloud installs from this file. Use Python 3.11 or 3.12.
+
+# app
+streamlit
+pillow-heif          # reads iPhone HEIC photos
+
+# electronics_classifier: core
+numpy
+opencv-python-headless
+Pillow
+pydantic>=2
+PyYAML
+supervision
+
+# electronics_classifier: detection, masks and local vision-language model
+torch
+torchvision
+transformers
+timm
+fairscale
+ram @ git+https://github.com/xinyu1205/recognize-anything.git    # RAM++ (not on PyPI)
+qwen-vl-utils
+
+# electronics_classifier: optional backends
+openai               # OpenRouter or any OpenAI-compatible server
+rapidocr             # OCR check of model names
+onnxruntime
+rapidfuzz
+segment-anything
+sam2
+
+# ewaste_locator
+requests
+pgeocode
+geopy
+
+# pipeline_demo.ipynb
+jupyter
+matplotlib
+
+# tests and linting
+pytest
+ruff
