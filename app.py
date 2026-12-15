@@ -2,6 +2,7 @@ import hashlib
 import io
 import logging
 import os
+import re
 import sys
 import threading
 import time
@@ -157,6 +158,11 @@ def describe(item: dict) -> str:
     attrs = item["attributes"]
     known = [attrs[k] for k in ("color", "brand", "model") if attrs[k] != "unknown"]
     return " ".join([*known, attrs["category"]])
+
+
+def plain_markdown(text: str) -> str:
+    """Escape text that came from a model reading the photo, so it cannot act as Markdown."""
+    return re.sub(r"([^A-Za-z0-9 ])", r"\\\1", text)
 
 
 @st.cache_resource(show_spinner=False)
@@ -434,6 +440,8 @@ left, right = st.columns([1, 1], gap="large")
 with left:
     st.subheader("1. Add a photo")
     source = st.radio("Input", ["Upload", "Camera"], horizontal=True, label_visibility="collapsed")
+    if VLM_PROVIDER == "openrouter" and not USE_FAKES:
+        st.caption("Your photo is sent to OpenRouter to identify the device.")
     if source == "Upload":
         file = st.file_uploader("Device photo", type=["jpg", "jpeg", "png", "heic"],
                                 key=f"upload-{upload_round}")
@@ -495,7 +503,7 @@ with right:
                 )
                 item = items[number]
             st.image(annotated, width="stretch")
-            st.write(f"Detected: **{describe(item)}**")
+            st.write(f"Detected: **{plain_markdown(describe(item))}**")
             for code in item["warnings"]:
                 if code in WARNING_TEXT:
                     st.caption(WARNING_TEXT[code])
@@ -516,13 +524,14 @@ with right:
             key=f"device-{photo_id}-{item['id'] if item else 'none'}",
         )
 
-        answers = ask_situation(device, photo_id)
+        item_id = item["id"] if item else "none"
+        answers = ask_situation(device, f"{photo_id}-{item_id}")  # answers belong to one item
 
         st.header("Your location")
         zip_code = st.text_input("ZIP code", max_chars=5, placeholder="12345", key="zip")
 
         # What the plan was made from. If any of it changes, the plan no longer fits.
-        inputs = (device, tuple(sorted(answers.items())), zip_code)
+        inputs = (item_id, device, tuple(sorted(answers.items())), zip_code)
         if "plan" in st.session_state and st.session_state.get("plan_inputs") != inputs:
             st.session_state.pop("plan", None)
             st.info("Your answers changed. Click **Get disposal plan** to update the next steps.")
@@ -582,6 +591,8 @@ if plan and image is not None:
             st.info("The guidance step returned no response. See the first tab.")
 
     with tab_drop:
+        if plan.guidance and plan.guidance.escalation:  # read this before going to any site below
+            show_escalation(plan.guidance.escalation)
         for p in plan.problems_from("dropoffs"):
             st.error(p.message)
         dropoffs = plan.dropoffs

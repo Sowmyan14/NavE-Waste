@@ -218,6 +218,8 @@ def parse_conditions(text, where):
     for token in filter(None, (part.strip() for part in text.split(";"))):
         parts = token.split(":")
         device = parts.pop(0) if parts[0] in DEVICES else None
+        if not parts:  # a device name with no condition after it
+            raise LocatorError(f"acceptance.csv, {where}: cannot read condition {token!r}.")
         keyword, value = parts[0], ":".join(parts[1:])
         if keyword not in CONDITION_TEXT or ("{value}" in CONDITION_TEXT[keyword]) != bool(value):
             raise LocatorError(f"acceptance.csv, {where}: cannot read condition {token!r}.")
@@ -240,6 +242,10 @@ def load_acceptance():
             raise LocatorError(f"acceptance.csv is missing the columns: {', '.join(missing)}.")
         for row in reader:
             where = f"row {row['match_value']!r}"
+            if None in row.values():
+                raise LocatorError(f"acceptance.csv, {where}: the row has too few columns.")
+            if row["match_type"] not in ("name", "facility_id"):
+                raise LocatorError(f"acceptance.csv, {where}: match_type must be name or facility_id.")
             accepts = {}
             for device in DEVICES:
                 value = clean(row[device]).lower()

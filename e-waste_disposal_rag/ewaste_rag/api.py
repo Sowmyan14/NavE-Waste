@@ -11,6 +11,7 @@ from .images import crop_to_object
 from .mapping import Mapping, clean_label, map_label
 from .profiles import Content
 from .schemas import ObjectInput, ParsedRequest, error, parse_request
+from .screening import contains_private_data
 
 logger = logging.getLogger("ewaste_rag")
 
@@ -64,7 +65,9 @@ def _assess_object(obj: ObjectInput, parsed: ParsedRequest, content: Content, de
     mapping = map_label(obj.object_id, obj.label, obj.category_choice, content.synonym_map(),
                         content.descriptions(), deps.model, images)
     if mapping.method in ("vlm", "unmapped"):
-        store.record_unmatched(deps.db_path, clean_label(obj.label))
+        label = clean_label(obj.label)
+        if not contains_private_data(label):  # cleaning can join a number that screening missed
+            store.record_unmatched(deps.db_path, label)
     result, items = _decide(obj, mapping, content)
     for question in result["questions"]:
         question["outcomes"] = [_outcome(obj, mapping, content, result, question["field"], answer)
@@ -102,6 +105,8 @@ def _decide(obj: ObjectInput, mapping: Mapping, content: Content) -> tuple[dict,
     status = "escalate" if escalation else "needs_info" if confirmation == "needed" else "guidance"
 
     brand = clean_label(obj.brand) if obj.brand else ""
+    brand = brand.removesuffix(" inc").removesuffix(" corporation")  # "Apple Inc." is Apple
+    brand = "hp" if brand == "hewlett packard" else brand
     brand = None if brand in ("", "unknown") else brand
     shown = status in ("guidance", "escalate")
     destination = escalation["destination"] if escalation else None

@@ -46,7 +46,7 @@ def test_live_label_mapping_maps_a_clear_label_correctly(client, images):
 
 
 def test_live_explanation_matches_its_schema(client, images):
-    passages = [{"id": "passage.test", "text": "Fixture text: stop using a swollen battery and call the household "
+    passages = [{"id": "passage.test", "source_id": "epa_battery", "text": "Fixture text: stop using a swollen battery and call the household "
                                                "hazardous waste program."}]
     # explain() sends the production prompt and returns None unless the reply passes every check.
     sentences = generate.explain(client, images, "obj-1", "phone_tablet", "apple", "recycle", passages)

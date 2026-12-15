@@ -51,10 +51,13 @@ def chunk_vocabulary(
 
 def map_label(label: str, phrases: Sequence[str]) -> str | None:
     """Longest vocabulary phrase contained in the returned label text, else ``None``."""
-    text = f" {' '.join(str(label).lower().replace('.', ' ').split())} "
+    def norm(value: str) -> str:  # the tokenizer returns "wi-fi" as "wi - fi"
+        return " ".join(value.lower().replace(".", " ").replace("-", " ").split())
+
+    text = f" {norm(str(label))} "
     best: str | None = None
     for phrase in phrases:
-        if f" {phrase} " in text and (best is None or len(phrase) > len(best)):
+        if f" {norm(phrase)} " in text and (best is None or len(phrase) > len(best)):
             best = phrase
     return best
 

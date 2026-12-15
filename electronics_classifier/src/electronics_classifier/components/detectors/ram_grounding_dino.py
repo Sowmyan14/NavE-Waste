@@ -38,7 +38,7 @@ DEFAULT_DROP_TAGS = (
     "room", "living room", "bedroom", "bathroom", "office", "house", "home", "indoor",
     "outdoor", "interior", "apartment", "building", "scene",
     "floor", "wall", "ceiling", "table", "desk", "shelf", "chair", "couch", "sofa", "bed",
-    "cabinet", "counter", "surface", "wood", "wooden", "wood floor", "carpet", "rug",
+    "cabinet", "counter", "surface", "wood", "wooden", "wood floor", "hardwood floor", "window sill", "windowsill", "shadow", "carpet", "rug",
     "sit", "stand", "lay", "hold", "place", "use", "face", "close-up", "top",
     "attach", "charge", "connect", "plug", "power", "work", "show", "display", "wear", "turn",
     "counter top", "countertop", "marble", "blanket", "tile", "tiled", "pillow", "cloth",
@@ -148,10 +148,11 @@ class RamGroundingDinoDetector(GroundingDinoDetector):
             image_size=self.params.ram_image_size,
             vit="swin_l",
         ).eval()
-        if self.params.ram_half and self._ram_device != "cpu":
+        half = self.params.ram_half and self._ram_device != "cpu"  # no float16 on the CPU
+        if half:
             model = model.half()
         self._ram_model = model.to(self._ram_device)
-        self._ram_dtype = torch.float16 if self.params.ram_half else torch.float32
+        self._ram_dtype = torch.float16 if half else torch.float32
         self._ram_transform = get_transform(image_size=self.params.ram_image_size)
         self._inference_ram = inference_ram
 

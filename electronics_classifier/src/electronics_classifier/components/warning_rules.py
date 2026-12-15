@@ -115,6 +115,11 @@ class CategoryOov:
         return []
 
 
+# Different words for the same device.
+_SAME_DEVICE = {"tv": "television", "phone": "smartphone", "mobile phone": "smartphone",
+                "cell phone": "smartphone", "computer": "laptop"}
+
+
 @register("warning_rule", "category_mismatch")
 class CategoryMismatch:
     """CATEGORY_MISMATCH when the detector's phrase and the VLM's category are different.
@@ -134,7 +139,8 @@ class CategoryMismatch:
     def evaluate(self, draft: ClassifiedItem, item_ctx: ItemContext) -> list[str]:
         phrase = " ".join(draft.detector_phrase.lower().split())
         category = " ".join(draft.attributes.category.lower().split())
-        if FALLBACK_CATEGORY in (phrase, category) or phrase == category:
+        same = _SAME_DEVICE.get(phrase, phrase) == _SAME_DEVICE.get(category, category)
+        if FALLBACK_CATEGORY in (phrase, category) or same:
             return []
         if category not in self.categories:
             return []

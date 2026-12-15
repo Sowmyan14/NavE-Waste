@@ -30,7 +30,8 @@ PHRASE_HINT = (
     " The detector proposed the label '{phrase}'; treat it as a hint to check, not as a fact."
 )
 RETRY_REMINDER = (
-    "Return ONLY valid JSON: a single object with the keys brand, model, category, color."
+    "Return ONLY valid JSON: a single object with the keys brand, model, category, color, "
+    "plus is_electronic if you were asked for it."
 )
 
 _FENCE_OPEN = re.compile(r"^```[A-Za-z]*\s*")

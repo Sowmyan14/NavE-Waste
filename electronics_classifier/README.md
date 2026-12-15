@@ -35,8 +35,8 @@ Python 3.10 to 3.12.
 pip install -e .            # core: numpy, opencv, Pillow, pydantic, pyyaml, supervision
 pip install -e '.[grounded]' # default detector + masks: RAM++ (`ram`, from git), Grounding DINO, SAM, torch, timm
 pip install -e '.[dino]'    # Grounding DINO alone (the `baseline` preset): transformers, torch
-pip install -e '.[vlm]'     # default VLM client: transformers, torch, torchvision, qwen-vl-utils
-pip install -e '.[server]'  # VLM through LM Studio / Ollama / any OpenAI-compatible server
+pip install -e '.[vlm]'     # in-process VLM (`fast` preset): transformers, torch, torchvision, qwen-vl-utils
+pip install -e '.[server]'  # default VLM client: Ollama, LM Studio or any OpenAI-compatible server
 pip install -e '.[ocr]'     # RapidOCR: lets the model-name check read text in the crops
 pip install -e '.[heic]'    # read iPhone HEIC/HEIF photos (JPEG and PNG need nothing extra)
 pip install -e '.[sam]'     # optional SAM masks (segment-anything)

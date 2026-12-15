@@ -33,7 +33,7 @@ facility_id,name,address,city,state,zipcode,phone,email,website,facility_type,fe
 13196,Staples,"641 6 Ave, Manhattan, NY 10011",Manhattan,NY,10011,(212) 462-2959,,https://stores.staples.com/ny/new-york/641-6th-ave,Electronics Drop-Off,Electronics,40.7407266,-73.9948313,NYC DSNY,True,osm
 13152,Irving Rubber & Metal Co,"9525 Ditmas Ave, Brooklyn, NY 11236",Brooklyn,NY,11236,(718) 346-4434,,https://www.irvingmetal.com/,Electronics Drop-Off,Electronics,40.65102651,-73.91076274,NYC DSNY,True,not_found
 13128,Best Buy,"402 E Fordham Rd, Bronx, NY 10458",Bronx,NY,10458,(718) 329-8788,,https://stores.bestbuy.com/ny/bronx/402-e-fordham-rd-1891.html,Electronics Drop-Off,Electronics,40.86087263,-73.89167099,NYC DSNY,True,osm
-13109,Scrap King USA Inc,"99 19th St, Brooklyn, NY 11232",Brooklyn,NY,11232,(718) 768-2703,,https://www.scrapkingusa.com/pages/scrap-metal-recycling-facilities,Electronics Drop-Off,Electronics,40.6655837,-73.9970059,NYC DSNY,True,osm
+13109,Scrap King USA Inc,"99 19th St, Brooklyn, NY 11232",Brooklyn,NY,11232,,,https://www.scrapkingusa.com/pages/scrap-metal-recycling-facilities,Electronics Drop-Off,Electronics,40.6655837,-73.9970059,NYC DSNY,True,not_found
 13164,Salvation Army,"2359 Jerome Ave, Bronx, NY 10468",Bronx,NY,10468,(800) 728-7825,,https://satruck.org/,Electronics Drop-Off,Electronics,40.860358,-73.9030775,NYC DSNY,True,not_found
 13132,Best Buy,"60 W 23 St, Manhattan, NY 10010",Manhattan,NY,10010,(212) 366-1373,,https://stores.bestbuy.com/482,Electronics Drop-Off,Electronics,40.7423606,-73.9923849,NYC DSNY,True,osm
 13203,"T&T Scrap, LLC","340 Maspeth Ave, Brooklyn, NY 11211",Brooklyn,NY,11211,(718) 366-4017,,https://www.tntscrap.com/,Electronics Drop-Off,Electronics,40.7180546,-73.9304626,NYC DSNY,True,not_found
