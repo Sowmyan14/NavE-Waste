@@ -142,6 +142,34 @@ pytest
 Contact details also come from OpenStreetMap (© OpenStreetMap contributors) and the sites' own
 websites. Accepted items can change, so check with a site before you visit.
 
+## Models and citations
+
+### Used by default
+
+| Model | Used for | Citation |
+| --- | --- | --- |
+| RAM++ (`ram_plus_swin_large_14m`) | Tagging objects in the photo | Huang et al., [Open-Set Image Tagging with Multi-Grained Text Supervision](https://arxiv.org/abs/2310.15200), arXiv:2310.15200, 2023 |
+| RAM (basis of RAM++) | Tagging objects in the photo | Zhang et al., [Recognize Anything: A Strong Image Tagging Model](https://arxiv.org/abs/2306.03514), arXiv:2306.03514, 2023 |
+| Grounding DINO (`grounding-dino-tiny`) | Drawing a box around each object | Liu et al., [Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection](https://arxiv.org/abs/2303.05499), arXiv:2303.05499, 2023 |
+| Segment Anything (`sam-vit-base`) | Outlining each object | Kirillov et al., [Segment Anything](https://arxiv.org/abs/2304.02643), arXiv:2304.02643, 2023 |
+| Qwen3-VL (`qwen3-vl:8b-instruct`) | Reading brand, model and color, and writing disposal explanations | Bai et al., [Qwen3-VL Technical Report](https://arxiv.org/abs/2511.21631), arXiv:2511.21631, 2025 |
+| PP-OCRv6, through [RapidOCR](https://github.com/RapidAI/RapidOCR) | Checking model names against text in the photo | Zhang et al., [PP-OCRv6: From 1.5M to 34.5M Parameters, Surpassing Billion-Scale VLMs on OCR Tasks](https://arxiv.org/abs/2606.13108), arXiv:2606.13108, 2026 |
+
+The tagging, box and outline pipeline follows Ren et al.,
+[Grounded SAM: Assembling Open-World Models for Diverse Visual Tasks](https://arxiv.org/abs/2401.14159),
+arXiv:2401.14159, 2024. OCR toolkit: Cui et al.,
+[PaddleOCR 3.0 Technical Report](https://arxiv.org/abs/2507.05595), arXiv:2507.05595, 2025.
+
+### Optional
+
+| Model | Used for | Citation |
+| --- | --- | --- |
+| Qwen2-VL (`Qwen2-VL-2B-Instruct`) | The classifier's `fast` preset | Wang et al., [Qwen2-VL: Enhancing Vision-Language Model's Perception of the World at Any Resolution](https://arxiv.org/abs/2409.12191), arXiv:2409.12191, 2024 |
+| SAM 2 | Alternative outlining step | Ravi et al., [SAM 2: Segment Anything in Images and Videos](https://arxiv.org/abs/2408.00714), arXiv:2408.00714, 2024 |
+| Nomic Embed (`nomic-embed-text`) | Vector search in the disposal guidance | Nussbaum et al., [Nomic Embed: Training a Reproducible Long Context Text Embedder](https://arxiv.org/abs/2402.01613), arXiv:2402.01613, 2024 |
+
+Each model has its own license. Check it before you redistribute the model weights.
+
 ## Disclaimer
 
 The guidance reduces risk but cannot guarantee that all personal information is removed.
