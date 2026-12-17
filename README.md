@@ -18,7 +18,8 @@ electronics drop-off sites in New York City.
 - Python 3.11 or 3.12
 - Git
 - For local models: [Ollama](https://ollama.com) with `qwen3-vl:8b-instruct` (used by device
-  recognition and the guidance step)
+  recognition and the guidance step) and `nomic-embed-text` (used for vector search in the
+  guidance step)
 
 ## Installation
 
@@ -44,6 +45,7 @@ To use local models, also run:
 
 ```bash
 ollama pull qwen3-vl:8b-instruct
+ollama pull nomic-embed-text
 ```
 
 ## Usage

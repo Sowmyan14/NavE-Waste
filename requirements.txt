@@ -22,12 +22,14 @@ fairscale
 ram @ git+https://github.com/xinyu1205/recognize-anything.git    # RAM++ (not on PyPI)
 qwen-vl-utils
 
-# electronics_classifier: optional backends
-openai               # OpenRouter or any OpenAI-compatible server
-rapidocr             # OCR check of model names
+# electronics_classifier: OCR check of model names (PP-OCRv6 through RapidOCR)
+rapidocr
 onnxruntime
 rapidfuzz
-segment-anything
+
+# electronics_classifier: optional backends
+openai               # OpenRouter or any OpenAI-compatible server
+segment-anything     # alternative to the default Hugging Face SAM (sam-vit-base)
 sam2
 
 # ewaste_locator
