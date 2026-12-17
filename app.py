@@ -120,6 +120,11 @@ def get_classifier():
         # The config's checkpoint path is relative to the working directory, and Streamlit is
         # started from the repo root, so point at the file absolutely.
         sets = [f"pipeline.detector.params.ram_checkpoint={RAM_CHECKPOINT}"]
+        if VLM_PROVIDER == "local":
+            # The classifier talks to Ollama's OpenAI-compatible endpoint (/v1), so one
+            # OLLAMA_URL setting covers both the classifier and the guidance step.
+            ollama_url = os.environ.get("OLLAMA_URL", rag_config.OLLAMA_URL).rstrip("/")
+            sets.append(f"pipeline.vlm.client.params.base_url={ollama_url}/v1")
     presets = ["openrouter"] if VLM_PROVIDER == "openrouter" and not USE_FAKES else []
     return ElectronicsClassificationPipeline(presets=presets, sets=sets), threading.Lock()
 

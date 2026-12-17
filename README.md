@@ -66,19 +66,38 @@ EC_USE_FAKES=1 streamlit run app.py
 Device recognition then returns placeholder results.
 
 ## Configuration
-### To increase speed by hosting qwen3-vl:8b-instruct on OpenRouter:
 
 Set these in your shell or in a `.env` file in the repository root. Never commit `.env`.
 
-| Variable | Purpose |
-| --- | --- |
-| `EC_VLM` | `local` (default) or `openrouter` |
-| `OPENROUTER_KEY` | API key, required when `EC_VLM=openrouter` |
-| `OLLAMA_URL` | Address of a local Ollama server, if not the default |
-| `EWASTE_RAG_NO_MODEL` | `1` runs the guidance step without a language model |
-| `EC_USE_FAKES` | `1` replaces the models with fakes |
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `EC_VLM` | `local` or `openrouter` | `local` |
+| `OPENROUTER_KEY` | API key, required when `EC_VLM=openrouter` | not set |
+| `OLLAMA_URL` | Address of the Ollama server, for device recognition and the guidance step | `http://localhost:11434` |
+| `EWASTE_RAG_NO_MODEL` | `1` runs the guidance step without a language model | off |
+| `EC_USE_FAKES` | `1` replaces the models with fakes | off |
 
-With `EC_VLM=openrouter`, your photo and cropped parts of it are sent to OpenRouter.
+A variable that is already set in your shell overrides the same variable in `.env`.
+
+Example `.env` (all lines are optional):
+
+```
+# Ollama running on another machine
+OLLAMA_URL=http://192.168.1.20:11434
+
+# Or use OpenRouter instead of local models
+# EC_VLM=openrouter
+# OPENROUTER_KEY=your-key-here
+```
+
+`OLLAMA_URL` applies when you run the app with `streamlit run app.py`. The command-line tools
+do not read it. The classifier command uses the `base_url` in
+`electronics_classifier/config/pipeline.yaml` (default `http://localhost:11434/v1`).
+
+### Host qwen3-vl:8b-instruct on OpenRouter to increase speed
+
+Set `EC_VLM=openrouter` and `OPENROUTER_KEY`. Your photo and cropped parts of it are sent to
+OpenRouter.
 
 **You must obtain your own API key**
 
