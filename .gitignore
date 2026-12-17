@@ -26,6 +26,7 @@ electronics_classifier/test_images/
 .claude/
 
 .env
+.streamlit/secrets.toml
 electronics_classifier/out_openrouter
 
 # Editor settings
